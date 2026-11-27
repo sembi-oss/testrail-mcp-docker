@@ -44,7 +44,7 @@ For example `http://<server-host>:8000/mcp?mode=read-only&INSTANCE-URL=https://t
 
 ## TLS and reverse proxies
 
-The container speaks plain HTTP. Terminate TLS on the reverse proxy you already run for TestRail and forward to the container's port. Three headers matter. `X-Forwarded-Proto` and `X-Forwarded-Host` tell the server the public scheme and host, which the documentation page uses to build the URLs in its snippets. Without them, a page reached through `https://mcp.corp.example` would print `http://` commands with the container's internal host name. `X-Forwarded-For` only affects the caller address in the logs (see Logging). MCP responses are streamed, so the proxy must not buffer them. An nginx location block:
+The container speaks plain HTTP, and every request carries the user's TestRail API key in a header anyone on the path can decode. Terminate TLS on the reverse proxy you already run for TestRail and forward to the container's port. Three headers matter. `X-Forwarded-Proto` and `X-Forwarded-Host` tell the server the public scheme and host, which the documentation page uses to build the URLs in its snippets. Without them, a page reached through `https://mcp.corp.example` would print `http://` commands with the container's internal host name. `X-Forwarded-For` only affects the caller address in the logs (see Logging). MCP responses are streamed, so the proxy must not buffer them. An nginx location block:
 
 ```
 location / {
@@ -61,7 +61,9 @@ location / {
 
 The read timeout should be at least `SEMBI_TOOL_TIMEOUT_SECONDS` so the proxy does not cut a long tool call before the server does.
 
-The server logs the last address in `X-Forwarded-For` as the caller, which is the one your proxy appended (`$proxy_add_x_forwarded_for` does that). Entries further left are whatever the client sent. If the proxy does not set the header, the log shows the proxy's own address, and if the container's port is also reachable without the proxy, a client can put any address it likes in the header. Publish the port only to the proxy, for example `127.0.0.1:8000:8000` in the compose `ports` entry. The address is used for the log line only; it plays no part in who is allowed in.
+Once the proxy is in place, publish the container's port only to the proxy, for example `127.0.0.1:8000:8000` in the compose `ports` entry. Otherwise clients can skip the proxy and send API keys over plain HTTP.
+
+The server logs the last address in `X-Forwarded-For` as the caller, which is the one your proxy appended (`$proxy_add_x_forwarded_for` does that). Entries further left are whatever the client sent. If the proxy does not set the header, the log shows the proxy's own address, and if the container's port is also reachable without the proxy (see above), a client can put any address it likes in the header. The address is used for the log line only; it plays no part in who is allowed in.
 
 ## Network access
 

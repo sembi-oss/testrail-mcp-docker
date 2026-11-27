@@ -28,6 +28,7 @@ Without Compose, a container keeps the image it was started from, for a patch re
 ```zsh
 docker rm -f testrail-mcp
 docker run -d --name testrail-mcp --restart unless-stopped \
+  --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   -p 8000:8000 \
   -e TESTRAIL_ON_PREM_INSTANCE=https://testrail.corp.example \
   testrail/mcp:x.y.z

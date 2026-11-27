@@ -13,31 +13,31 @@ The image comes as a download, one file per CPU architecture, each with a checks
 
 | File                                                  | For                                     |
 | ----------------------------------------------------- | --------------------------------------- |
-| `testrail-mcp-0.3.1-linux-amd64.tar.gz`         | Most Linux servers and Intel machines   |
-| `testrail-mcp-0.3.1-linux-arm64.tar.gz`         | ARM servers and Macs with Apple silicon |
-| `testrail-mcp-0.3.1-linux-<arch>.tar.gz.sha256` | The checksum of the file beside it      |
+| `testrail-mcp-0.3.2-linux-amd64.tar.gz`         | Most Linux servers and Intel machines   |
+| `testrail-mcp-0.3.2-linux-arm64.tar.gz`         | ARM servers and Macs with Apple silicon |
+| `testrail-mcp-0.3.2-linux-<arch>.tar.gz.sha256` | The checksum of the file beside it      |
 
 `uname -m` on the Docker host tells you which one you need: `x86_64` is `amd64`; `aarch64` or `arm64` is `arm64`. Download that file and its `.sha256` into the same folder, check that the download is intact, and load it into Docker:
 
 ```zsh
-sha256sum -c testrail-mcp-0.3.1-linux-amd64.tar.gz.sha256   # macOS: shasum -a 256 -c ...
-docker load -i testrail-mcp-0.3.1-linux-amd64.tar.gz
+sha256sum -c testrail-mcp-0.3.2-linux-amd64.tar.gz.sha256   # macOS: shasum -a 256 -c ...
+docker load -i testrail-mcp-0.3.2-linux-amd64.tar.gz
 ```
 
-`docker load` prints the two tags the image carries, `testrail/mcp:0.3.1` and `testrail/mcp:0.3`. Nothing is downloaded from a registry: Docker Compose, in the next step, runs the image you loaded.
+`docker load` prints the two tags the image carries, `testrail/mcp:0.3.2` and `testrail/mcp:0.3`. Nothing is downloaded from a registry: Docker Compose, in the next step, runs the image you loaded.
 
 ## 3. Start the server with Docker Compose
 
 The image is the server itself. How Docker runs it (the port, the restart policy, your settings) comes in a second, small download: the compose bundle, a public GitHub repository with a `docker-compose.yml`, an `.env.example` and this documentation. It holds no image and needs no login. If you are reading this article in the bundle, as its `README.md` or in its `docs` folder, you already have it.
 
-1. Get the bundle for release `0.3.1`, the same release as the image you loaded, into a folder on the Docker host. With git:
+1. Get the bundle for release `0.3.2`, the same release as the image you loaded, into a folder on the Docker host. With git:
 
    ```zsh
-   git clone --branch v0.3.1 https://github.com/sembi-oss/testrail-mcp-docker.git
+   git clone --branch v0.3.2 https://github.com/sembi-oss/testrail-mcp-docker.git
    cd testrail-mcp-docker
    ```
 
-   Without git, download <https://github.com/sembi-oss/testrail-mcp-docker/archive/refs/tags/v0.3.1.zip>, unpack it and change into the folder it creates. The bundle's release tags carry a `v` in front of the image's version (`v0.3.1` for image `0.3.1`). The bundle and the image must come from the same release: its `docker-compose.yml` runs `testrail/mcp:0.3`, and a bundle from another release line would look for a tag you have not loaded.
+   Without git, download <https://github.com/sembi-oss/testrail-mcp-docker/archive/refs/tags/v0.3.2.zip>, unpack it and change into the folder it creates. The bundle's release tags carry a `v` in front of the image's version (`v0.3.2` for image `0.3.2`). The bundle and the image must come from the same release: its `docker-compose.yml` runs `testrail/mcp:0.3`, and a bundle from another release line would look for a tag you have not loaded.
 
 2. In that folder, copy `.env.example` to `.env` and set `TESTRAIL_ON_PREM_INSTANCE` to your instance URL:
 
@@ -67,9 +67,10 @@ Without Compose, the equivalent `docker run` is:
 
 ```zsh
 docker run -d --name testrail-mcp --restart unless-stopped \
+  --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   -p 8000:8000 \
   -e TESTRAIL_ON_PREM_INSTANCE=https://testrail.corp.example \
-  testrail/mcp:0.3.1
+  testrail/mcp:0.3.2
 ```
 
 ## 4. Check that it runs
@@ -100,9 +101,16 @@ claude mcp add testrail "http://<server-host>:8000/mcp?INSTANCE-URL=https://test
 
 Run `claude mcp list` to confirm it shows as connected, then ask the agent something simple such as "list my TestRail projects".
 
-## 6. Put it behind TLS
+**At this point, API keys cross your network unencrypted.** The server answers on port 8000 on every network interface of this host, over plain HTTP. Every request your agent sends carries `Authorization: Basic …`, which is only base64 of your email and API key: anyone who can see that traffic can decode it and act in TestRail as you. Docker opens published ports with its own firewall rules, so a host firewall such as `ufw` or `firewalld` does not close this port. Only use it this way on a test machine, and do step 6 before anyone else connects.
 
-Before anyone outside a test machine uses it, publish the server through your reverse proxy with TLS, and have the proxy forward the `X-Forwarded-Proto` and `X-Forwarded-Host` headers so the documentation page generates `https://` URLs. The Configuration article has a sample proxy block.
+## 6. Put it behind TLS (required before real use)
+
+The server has no TLS of its own, so your reverse proxy is what keeps API keys off the network in readable form. Make both changes:
+
+1. Publish the server through your reverse proxy with TLS, and have the proxy forward the `X-Forwarded-Proto` and `X-Forwarded-Host` headers so the documentation page generates `https://` URLs. The Configuration article has a sample proxy block.
+2. Close the plain-HTTP port to everything but the proxy. With the proxy on the same host, change the `ports` entry in `docker-compose.yml` to `"127.0.0.1:${TESTRAIL_MCP_PORT:-8000}:8000"` (with `docker run`, `-p 127.0.0.1:8000:8000`) and restart the container. If the proxy runs on another host, restrict the port to the proxy with a network firewall instead. Skipping this leaves the open port accepting API keys over plain HTTP, proxy or not.
+
+Then reconnect each agent with the `https://` command the documentation page now shows. To check: from another machine, `curl http://<server-host>:8000/health` should fail to connect, and `curl https://<proxy-host>/health` should answer `200`.
 
 ## More documentation
 

@@ -16,7 +16,12 @@ services:
     # of that x.y line moves the tag, so the next `docker compose up -d` runs it.
     image: ${TESTRAIL_MCP_IMAGE:-testrail/mcp}:${TESTRAIL_MCP_VERSION:-0.3}
     ports:
-      # Host port -> the container's fixed listen port.
+      # Host port -> the container's fixed listen port. As written this
+      # listens on every interface over plain HTTP, and every request carries
+      # a user's API key. Fine for a first test; before real use, put a TLS
+      # proxy in front and change this to
+      # "127.0.0.1:${TESTRAIL_MCP_PORT:-8000}:8000" so only the proxy can
+      # reach it (Getting started, step 6).
       - "${TESTRAIL_MCP_PORT:-8000}:8000"
     environment:
       TESTRAIL_ON_PREM_INSTANCE: ${TESTRAIL_ON_PREM_INSTANCE:?set TESTRAIL_ON_PREM_INSTANCE in .env}
@@ -27,3 +32,11 @@ services:
     # The image carries its own health check on /health, so `docker compose
     # ps` shows the container as healthy once the server answers.
     restart: unless-stopped
+    # The server is stateless and needs no Linux privileges, so take them all
+    # away: if a flaw ever let someone run code in the container, they could
+    # not modify its files, gain root, or use capabilities to probe the
+    # network the container sits on (which reaches your TestRail).
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
