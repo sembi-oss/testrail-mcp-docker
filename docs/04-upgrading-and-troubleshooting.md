@@ -57,6 +57,14 @@ tool gating: TestRail version unknown for testrail.corp.example; 94/107 tools ad
 
 "Version unknown" means the instance could not be reached or did not answer as expected. The server asks again by itself, so there is no need to restart the container: a failed detection is retried after about 30 seconds, and a successful one is reused for 10 minutes. After you upgrade TestRail, tools the new version supports appear on the agent's next tool listing within about ten minutes. If the version stays unknown, check the instance URL and that the container can reach it. Ask the agent to run `check_testrail_version`: it reports the detected version, where it came from, and whether a newer TestRail Server release exists.
 
+Some tools need TestRail Enterprise, and the documentation page marks them with an Enterprise pill. The server asks TestRail which edition it runs, through the `get_current_user` API with the caller's API key, and hides those tools on TestRail Professional. It logs the decision:
+
+```
+tool gating: testrail.corp.example isn't on TestRail Enterprise; 11 Enterprise-only tools hidden
+```
+
+When the edition can't be determined, for example while the instance is unreachable, the tools stay listed, and on TestRail Professional a call then fails with TestRail's error saying the feature needs Enterprise. The edition is reused for 10 minutes like the version, so after a move to Enterprise the tools appear on the agent's next tool listing within about ten minutes.
+
 ## Common errors
 
 | Symptom                                                                                                                                                  | Cause                                                                                                                   | Fix                                                                                          |
@@ -69,7 +77,7 @@ tool gating: TestRail version unknown for testrail.corp.example; 94/107 tools ad
 | Tool calls fail with a connection error naming the instance                                                                                              | The container cannot reach TestRail, or the URL is wrong (a common one is a missing `/testrail` path).                  | Probe the instance from inside the container, see below.                                     |
 | Tool calls fail with `CERTIFICATE_VERIFY_FAILED`                                                                                                         | TestRail's certificate is signed by an internal or self-signed certificate authority that the container does not trust. | Give the container your CA, see "Trusting an internal certificate authority".                |
 | Documentation page shows `http://` URLs or the wrong host behind the proxy                                                                               | The proxy does not forward `X-Forwarded-Proto` and `X-Forwarded-Host`.                                                  | Add the headers (see Configuration).                                                         |
-| Agent reports fewer tools than the documentation page lists                                                                                              | Version gating, see "Hidden tools".                                                                                     | Upgrade TestRail, or accept that the newer tools are absent.                                 |
+| Agent reports fewer tools than the documentation page lists                                                                                              | Version gating, or Enterprise-only tools on TestRail Professional, see "Hidden tools".                                  | Upgrade TestRail, or accept that those tools are absent.                                     |
 | A long tool call stops with a timeout error                                                                                                              | The call exceeded `SEMBI_TOOL_TIMEOUT_SECONDS`, or the proxy's read timeout is shorter.                                 | Raise the variable, and the proxy timeout with it.                                           |
 
 ## Trusting an internal certificate authority
