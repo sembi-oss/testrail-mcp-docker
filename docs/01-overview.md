@@ -9,6 +9,7 @@ The on-prem TestRail MCP Server lets any MCP-host (Claude Code, Claude Desktop, 
 - There are three extra MCP tools: `check_testrail_version` reports whether your TestRail Server is on the latest release. `get_mcp_version` provides the version of the MCP container you're running. `check_mcp_version` reports whether your MCP container is on the latest release.
 - A built-in documentation page at the server's root URL that explains, for each type of MCP host, how to connect to the MCP server. The page knows your instance URL and generates the exact command or configuration snippet for it.
 - Every MCP request authenticates with the user's own TestRail email and API key, so TestRail's user-level permissions apply to everything the agent does.
+- One setting can make the whole server read-only: every agent connected to it can then read TestRail data but not change it, whatever its connection asks for (see Configuration).
 
 ## What it is not
 
@@ -25,7 +26,7 @@ The on-prem TestRail MCP Server lets any MCP-host (Claude Code, Claude Desktop, 
 
 ## Downloads
 
-- Container image: `testrail/mcp`, as a download from Sembi: one `.tar.gz` file per architecture, each with a `.sha256` checksum file, that you load with `docker load`. Each one carries the tags `0.4.0` and `0.4`.
+- Container image: `testrail/mcp`, as a download from Sembi: one `.tar.gz` file per architecture, each with a `.sha256` checksum file, that you load with `docker load`. Each one carries the tags `0.5.0` and `0.5`.
 - Compose bundle (`docker-compose.yml`, `.env.example`, this documentation): <https://github.com/sembi-oss/testrail-mcp-docker>.
 
 The image's version (`x.y.z`) is the MCP server's own, not a TestRail Server version, so you do not pick an image to match your TestRail Server. The server detects the version of your TestRail Server instance and provides the matching MCP tools that version does not support (see "Hidden tools" in the upgrading article).
